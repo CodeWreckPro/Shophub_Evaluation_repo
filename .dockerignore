@@ -1,0 +1,33 @@
+# Python & tests
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Secrets / local env
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Node / AI Studio wrapper files (not needed in Python service images)
+node_modules/
+public/
+.aistudio/
+server.js
+package.json
+package-lock.json
+metadata.json
+
+# VCS / IDE / OS
+.git/
+.vscode/
+.idea/
+.DS_Store
+pgdata/
