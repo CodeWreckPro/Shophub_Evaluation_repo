@@ -613,3 +613,23 @@ curl -i -X POST http://localhost:8000/chat \
 - **`GOOGLE_API_KEY must be set when LLM_MODE=gemini`:** Either export a valid `GOOGLE_API_KEY` or run with `LLM_MODE=fake` (default).
 - **Eval `S4`/`S5` fail on repeated live runs:** `store-api` mutates in-memory state when `S4` approves refunding `1047`. Start `store-api` with `ENABLE_TEST_RESET=true` and pass `--reset-store` to `python -m evals.run_eval`, or restart `store-api`.
 - **Offline / sandbox limitations:** In environments without Docker or a running PostgreSQL server, live container startup and `test_live_postgres_persistence_roundtrip` cannot be executed locally. Static YAML/Dockerfile validation (`tests/test_docker_config.py`), all offline unit/integration tests (`pytest`), persistence restart-recovery contract tests, and the full 9-scenario evaluation harness (`python -m evals.run_eval`) run completely offline.
+
+---
+
+## License & Terms of Use
+
+**All Rights Reserved — Evaluation License Only**
+
+Copyright © 2027 Rakshith S. All rights reserved.
+
+This repository, including all source code, architecture, documentation, tests, and evaluation scripts, is submitted **exclusively for interview evaluation and technical assessment** by the intended recipient.
+
+**Permitted use:**
+- Viewing, running, and testing this project strictly for evaluating the author's candidacy.
+
+**Restricted use:**
+- No right or license is granted for production, commercial, internal business, or derivative use.
+- You may not copy, deploy, redistribute, sublicense, modify, or incorporate any part of this work into another product or codebase.
+- Any use, implementation, or adaptation outside of interview evaluation requires a **separate written agreement and agreed compensation** with the author.
+
+No warranty is provided; this software is shared "as is" for evaluation purposes only.
