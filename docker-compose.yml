@@ -1,0 +1,116 @@
+name: shophub-ai-order-support
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shophub}
+      POSTGRES_USER: ${POSTGRES_USER:-shophub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shophub_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - shophub_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shophub} -d ${POSTGRES_DB:-shophub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  store-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["uvicorn", "services.store_api.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      STORE_API_PORT: "8001"
+      STORE_TOKEN_MERCHANT_A: ${STORE_TOKEN_MERCHANT_A:-mock-token-merchant-a}
+      STORE_TOKEN_MERCHANT_B: ${STORE_TOKEN_MERCHANT_B:-mock-token-merchant-b}
+      STORE_TOKEN_MERCHANT_C: ${STORE_TOKEN_MERCHANT_C:-mock-token-merchant-c}
+      STORE_TOKEN_UNASSIGNED: ${STORE_TOKEN_UNASSIGNED:-mock-token-unassigned}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ENABLE_TEST_RESET: ${ENABLE_TEST_RESET:-false}
+      TEST_RESET_TOKEN: ${TEST_RESET_TOKEN:-}
+      HEALTHCHECK_URL: "http://127.0.0.1:8001/health"
+    ports:
+      - "${STORE_API_PORT:-8001}:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  orders-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["uvicorn", "services.orders_agent.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    depends_on:
+      store-api:
+        condition: service_healthy
+    environment:
+      ORDERS_AGENT_PORT: "8002"
+      STORE_API_URL: http://store-api:8001
+      ORDERS_AGENT_URL: http://orders-agent:8002
+      ORDERS_AGENT_CARD_URL: http://orders-agent:8002/.well-known/agent-card.json
+      HTTP_TIMEOUT_SECONDS: ${HTTP_TIMEOUT_SECONDS:-15.0}
+      PROPOSAL_TTL_SECONDS: ${PROPOSAL_TTL_SECONDS:-900}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HEALTHCHECK_URL: "http://127.0.0.1:8002/.well-known/agent-card.json"
+    ports:
+      - "${ORDERS_AGENT_PORT:-8002}:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/.well-known/agent-card.json', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 8s
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["uvicorn", "services.orchestrator.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      store-api:
+        condition: service_healthy
+      orders-agent:
+        condition: service_healthy
+    environment:
+      LLM_MODE: ${LLM_MODE:-fake}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      POSTGRES_DB: ${POSTGRES_DB:-shophub}
+      POSTGRES_USER: ${POSTGRES_USER:-shophub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shophub_dev_password}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-shophub}:${POSTGRES_PASSWORD:-shophub_dev_password}@postgres:5432/${POSTGRES_DB:-shophub}
+      RUN_DB_MIGRATIONS: ${RUN_DB_MIGRATIONS:-true}
+      ORCHESTRATOR_PORT: "8000"
+      STORE_API_URL: http://store-api:8001
+      ORDERS_AGENT_URL: http://orders-agent:8002
+      ORDERS_AGENT_CARD_URL: http://orders-agent:8002/.well-known/agent-card.json
+      ORCHESTRATOR_URL: http://orchestrator:8000
+      HTTP_TIMEOUT_SECONDS: ${HTTP_TIMEOUT_SECONDS:-15.0}
+      PROPOSAL_TTL_SECONDS: ${PROPOSAL_TTL_SECONDS:-900}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HEALTHCHECK_URL: "http://127.0.0.1:8000/health"
+    ports:
+      - "${ORCHESTRATOR_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  shophub_pgdata:
